@@ -33,7 +33,7 @@ Name: "{autodesktop}\PC-Locker"; Filename: "{app}\PC-Locker.exe"; Tasks: desktop
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"
 
 [Run]
-Filename: "{sys}\schtasks.exe"; Parameters: "/Create /TN ""{#MyTaskName}"" /TR """" {app}\PC-Locker.exe """" /SC ONLOGON /RL HIGHEST /F"; Flags: runhidden waituntilterminated
+Filename: "{sys}\schtasks.exe"; Parameters: "/Create /TN ""{#MyTaskName}"" /TR """"""{app}\PC-Locker.exe"""""" /SC ONLOGON /RL HIGHEST /F"; Flags: runhidden waituntilterminated
 Filename: "{app}\PC-Locker.exe"; Description: "Launch PC-Locker"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
