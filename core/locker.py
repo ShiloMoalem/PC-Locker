@@ -4,8 +4,12 @@ class LockManager:
         self.manual_unlock = False
 
     def lock(self):
+        was_locked = self.locked
+
         self.locked = True
         self.manual_unlock = False
+
+        return not was_locked
 
     def unlock(self):
         self.locked = False

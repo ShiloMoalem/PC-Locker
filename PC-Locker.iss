@@ -9,21 +9,24 @@ AppId={{PC-LOCKER-2026}}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
+
 DefaultDirName={autopf}\PC-Locker
 DefaultGroupName={#MyAppName}
+
 OutputDir=installer
 OutputBaseFilename=PC-Locker-Setup
+
 Compression=lzma
 SolidCompression=yes
+
 PrivilegesRequired=admin
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesInstallIn64BitMode=x64
+
 DisableProgramGroupPage=yes
-Uninstallable=yes
 
 [Files]
 Source: "dist\PC-Locker\PC-Locker.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "dist\PC-Locker\_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "config.json"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Icons]
 Name: "{group}\PC-Locker"; Filename: "{app}\PC-Locker.exe"
@@ -33,13 +36,113 @@ Name: "{autodesktop}\PC-Locker"; Filename: "{app}\PC-Locker.exe"; Tasks: desktop
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"
 
 [Run]
-Filename: "{sys}\schtasks.exe"; Parameters: "/Create /TN ""{#MyTaskName}"" /TR """"""{app}\PC-Locker.exe"""""" /SC ONLOGON /RL HIGHEST /F"; Flags: runhidden waituntilterminated
 Filename: "{app}\PC-Locker.exe"; Description: "Launch PC-Locker"; Flags: nowait postinstall skipifsilent
 
-[UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/IM ""PC-Locker.exe"" /F"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "StopPC-Locker"
-Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""{#MyTaskName}"" /F"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "DeletePC-LockerTask"
+[Code]
+var
+  StartupTaskCreated: Boolean;
+  TaskScriptPath: String;
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{app}\_internal"
-Type: files; Name: "{app}\PC-Locker.exe"
+function GetTaskScriptPath(FileName: String): String;
+begin
+  Result := ExpandConstant('{tmp}') + '\' + FileName;
+end;
+
+procedure CreateStartupTask;
+var
+  ResultCode: Integer;
+  TaskScriptContent: String;
+begin
+  TaskScriptPath := GetTaskScriptPath('pc-locker-task.ps1');
+
+  TaskScriptContent :=
+    'Register-ScheduledTask -TaskName ''{#MyTaskName}'' -Action (New-ScheduledTaskAction -Execute ''' +
+    ExpandConstant('{app}') +
+    '\{#MyAppExeName}'' -WorkingDirectory ''' +
+    ExpandConstant('{app}') +
+    ''') -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Principal (New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest) -Settings (New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)) -Force';
+
+  SaveStringToFile(
+    TaskScriptPath,
+    TaskScriptContent,
+    True
+  );
+
+  if Exec(
+    'powershell.exe',
+    '-NoProfile -ExecutionPolicy Bypass -File "' + TaskScriptPath + '"',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  ) then
+  begin
+    StartupTaskCreated := (ResultCode = 0);
+  end;
+end;
+
+procedure DeleteStartupTask;
+var
+  ResultCode: Integer;
+begin
+  TaskScriptPath := GetTaskScriptPath('pc-locker-task-delete.ps1');
+
+  SaveStringToFile(
+    TaskScriptPath,
+    'Unregister-ScheduledTask -TaskName ''{#MyTaskName}'' -Confirm:$false -ErrorAction SilentlyContinue',
+    True
+  );
+
+  Exec(
+    'powershell.exe',
+    '-NoProfile -ExecutionPolicy Bypass -File "' + TaskScriptPath + '"',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  NeedsRestart := False;
+
+  Exec(
+    'taskkill.exe',
+    '/F /IM PC-Locker.exe',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    CreateStartupTask;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    Exec(
+      'taskkill.exe',
+      '/F /IM PC-Locker.exe',
+      '',
+      SW_HIDE,
+      ewWaitUntilTerminated,
+      ResultCode
+    );
+
+    DeleteStartupTask;
+  end;
+end;

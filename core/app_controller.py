@@ -1,3 +1,4 @@
+from core.app_killer import close_all_applications_async
 from core.config_manager import load_config
 from core.scheduler import is_lock_time
 from core.locker import LockManager
@@ -14,6 +15,19 @@ class AppController:
 
     def start(self):
         self.update()
+        self.sweep_applications()
+
+    def sweep_applications(self):
+        if (
+            self.lock_manager.is_locked()
+            and not self.lock_manager.is_manually_unlocked()
+        ):
+            close_all_applications_async()
+
+        self.root.after(
+            10000,
+            self.sweep_applications
+        )
 
     def update(self):
         config = load_config()
@@ -42,7 +56,11 @@ class AppController:
                 )
 
             else:
-                self.lock_manager.lock()
+                entered_lock = self.lock_manager.lock()
+
+                # נכנסנו עכשיו לחלון נעילה — סגור את כל האפליקציות
+                if entered_lock:
+                    close_all_applications_async()
 
                 # אין מסך נעילה? צור אותו מחדש
                 if self.lock_screen is None:

@@ -2,6 +2,7 @@
 #define MyAppVersion "1.0.0"
 #define MyAppPublisher "PC-Locker"
 #define MyAppExeName "PC-Locker.exe"
+#define MyTaskName "PC-Locker"
 
 [Setup]
 AppId={{PC-LOCKER-2026}}
@@ -19,7 +20,6 @@ Compression=lzma
 SolidCompression=yes
 
 PrivilegesRequired=admin
-
 ArchitecturesInstallIn64BitMode=x64
 
 DisableProgramGroupPage=yes
@@ -37,3 +37,112 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Run]
 Filename: "{app}\PC-Locker.exe"; Description: "Launch PC-Locker"; Flags: nowait postinstall skipifsilent
+
+[Code]
+var
+  StartupTaskCreated: Boolean;
+  TaskScriptPath: String;
+
+function GetTaskScriptPath(FileName: String): String;
+begin
+  Result := ExpandConstant('{tmp}') + '\' + FileName;
+end;
+
+procedure CreateStartupTask;
+var
+  ResultCode: Integer;
+  TaskScriptContent: String;
+begin
+  TaskScriptPath := GetTaskScriptPath('pc-locker-task.ps1');
+
+  TaskScriptContent :=
+    'Register-ScheduledTask -TaskName ''{#MyTaskName}'' -Action (New-ScheduledTaskAction -Execute ''' +
+    ExpandConstant('{app}') +
+    '\{#MyAppExeName}'' -WorkingDirectory ''' +
+    ExpandConstant('{app}') +
+    ''') -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Principal (New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest) -Settings (New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)) -Force';
+
+  SaveStringToFile(
+    TaskScriptPath,
+    TaskScriptContent,
+    True
+  );
+
+  if Exec(
+    'powershell.exe',
+    '-NoProfile -ExecutionPolicy Bypass -File "' + TaskScriptPath + '"',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  ) then
+  begin
+    StartupTaskCreated := (ResultCode = 0);
+  end;
+end;
+
+procedure DeleteStartupTask;
+var
+  ResultCode: Integer;
+begin
+  TaskScriptPath := GetTaskScriptPath('pc-locker-task-delete.ps1');
+
+  SaveStringToFile(
+    TaskScriptPath,
+    'Unregister-ScheduledTask -TaskName ''{#MyTaskName}'' -Confirm:$false -ErrorAction SilentlyContinue',
+    True
+  );
+
+  Exec(
+    'powershell.exe',
+    '-NoProfile -ExecutionPolicy Bypass -File "' + TaskScriptPath + '"',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  NeedsRestart := False;
+
+  Exec(
+    'taskkill.exe',
+    '/F /IM PC-Locker.exe',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    CreateStartupTask;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    Exec(
+      'taskkill.exe',
+      '/F /IM PC-Locker.exe',
+      '',
+      SW_HIDE,
+      ewWaitUntilTerminated,
+      ResultCode
+    );
+
+    DeleteStartupTask;
+  end;
+end;
