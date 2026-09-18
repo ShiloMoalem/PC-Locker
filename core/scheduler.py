@@ -14,8 +14,9 @@ DAY_NAMES = {
 }
 
 
-def is_lock_time():
-    config = load_config()
+def is_lock_time(config=None):
+    if config is None:
+        config = load_config()
 
     if not config.get("enabled", False):
         return False

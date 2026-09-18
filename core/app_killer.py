@@ -41,6 +41,18 @@ PROTECTED_NAMES = {
 
 SYSTEM_ROOT = os.environ.get("SystemRoot", r"C:\Windows").lower()
 
+PRIORITY_NAMES = {
+    "fivem",
+    "fivem_gta5",
+    "fivem_gta5_steam",
+    "gta5",
+    "gta5.exe",
+    "steam",
+    "steamwebhelper",
+    "epicgameslauncher",
+    "launcher",
+}
+
 _KILL_BATCH_SIZE = 25
 
 
@@ -132,16 +144,44 @@ def _kill_processes(pids):
             pass
 
 
-def close_all_applications():
+def close_priority_applications():
     processes = _collect_processes()
 
     targets = [
         process["pid"]
         for process in processes
-        if _should_kill(process)
+        if (
+            _should_kill(process)
+            and process["name"].lower() in PRIORITY_NAMES
+        )
     ]
 
     _kill_processes(targets)
+
+
+def close_all_applications():
+    processes = _collect_processes()
+
+    priority_targets = [
+        process["pid"]
+        for process in processes
+        if (
+            _should_kill(process)
+            and process["name"].lower() in PRIORITY_NAMES
+        )
+    ]
+
+    remaining_targets = [
+        process["pid"]
+        for process in processes
+        if (
+            _should_kill(process)
+            and process["name"].lower() not in PRIORITY_NAMES
+        )
+    ]
+
+    _kill_processes(priority_targets)
+    _kill_processes(remaining_targets)
 
 
 def close_all_applications_async():

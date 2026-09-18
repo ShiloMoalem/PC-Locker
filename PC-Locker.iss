@@ -16,6 +16,8 @@ DefaultGroupName={#MyAppName}
 OutputDir=installer
 OutputBaseFilename=PC-Locker-Setup
 
+SetupIconFile=assets\logo.ico
+
 Compression=lzma
 SolidCompression=yes
 
@@ -27,6 +29,8 @@ DisableProgramGroupPage=yes
 [Files]
 Source: "dist\PC-Locker\PC-Locker.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "dist\PC-Locker\_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\PC-LockerService.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\PC-LockerForceLock.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\PC-Locker"; Filename: "{app}\PC-Locker.exe"
@@ -118,12 +122,91 @@ begin
     ewWaitUntilTerminated,
     ResultCode
   );
+
+  Exec(
+    'sc.exe',
+    'stop PC-LockerSvc',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+end;
+
+procedure RegisterService;
+var
+  ResultCode: Integer;
+  ServiceBinary: String;
+begin
+  ServiceBinary := ExpandConstant('{app}') + '\PC-LockerService.exe';
+
+  Exec(
+    'sc.exe',
+    'delete PC-LockerSvc',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+
+  if Exec(
+    'sc.exe',
+    'create PC-LockerSvc binPath= "' + ServiceBinary +
+      '" start= auto DisplayName= "PC-Locker Guard"',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  ) then
+  begin
+    Exec(
+      'sc.exe',
+      'description PC-LockerSvc "Enforces the PC-Locker schedule; locks the workstation even if the app process is killed."',
+      '',
+      SW_HIDE,
+      ewWaitUntilTerminated,
+      ResultCode
+    );
+  end;
+end;
+
+procedure DeleteService;
+var
+  ResultCode: Integer;
+begin
+  Exec(
+    'sc.exe',
+    'stop PC-LockerSvc',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
+
+  Exec(
+    'sc.exe',
+    'delete PC-LockerSvc',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  TargetFile: String;
 begin
   if CurStep = ssPostInstall then
   begin
+    TargetFile := ExpandConstant('{app}') + '\service_target.txt';
+    SaveStringToFile(
+      TargetFile,
+      ExpandConstant('{%USERPROFILE}'),
+      False
+    );
+
+    RegisterService;
     CreateStartupTask;
   end;
 end;
@@ -144,5 +227,6 @@ begin
     );
 
     DeleteStartupTask;
+    DeleteService;
   end;
 end;

@@ -76,14 +76,21 @@ def ensure_config():
 
 
 def load_config():
-    ensure_config()
+    return load_config_from(APP_DIR)
 
-    with open(
-        CONFIG_FILE,
-        "r",
-        encoding="utf-8"
-    ) as file:
-        return json.load(file)
+
+def load_config_from(app_dir):
+    config_file = Path(app_dir) / "config.json"
+
+    if config_file.exists():
+        with open(
+            config_file,
+            "r",
+            encoding="utf-8-sig"
+        ) as file:
+            return json.load(file)
+
+    return dict(DEFAULT_CONFIG)
 
 
 def save_config(config):
