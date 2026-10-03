@@ -40,6 +40,100 @@ LowLevelKeyboardProc = ctypes.WINFUNCTYPE(
     wintypes.LPARAM,
 )
 
+MONITORINFOF_PRIMARY = 0x00000001
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", wintypes.RECT),
+        ("rcWork", wintypes.RECT),
+        ("dwFlags", wintypes.DWORD),
+    ]
+
+
+MonitorEnumProc = ctypes.WINFUNCTYPE(
+    wintypes.BOOL,
+    wintypes.HMONITOR,
+    wintypes.HDC,
+    ctypes.POINTER(wintypes.RECT),
+    wintypes.LPARAM,
+)
+
+EnumWindowsProc = ctypes.WINFUNCTYPE(
+    wintypes.BOOL,
+    wintypes.HWND,
+    wintypes.LPARAM,
+)
+
+
+def get_monitors():
+    monitors = []
+
+    def _collect(h_monitor, hdc, lparam, data):
+        info = MONITORINFO()
+        info.cbSize = ctypes.sizeof(MONITORINFO)
+
+        if not ctypes.windll.user32.GetMonitorInfoW(
+            h_monitor,
+            ctypes.byref(info)
+        ):
+            return True
+
+        rect = info.rcMonitor
+
+        monitors.append({
+            "left": rect.left,
+            "top": rect.top,
+            "width": rect.right - rect.left,
+            "height": rect.bottom - rect.top,
+            "primary": bool(
+                info.dwFlags & MONITORINFOF_PRIMARY
+            ),
+        })
+
+        return True
+
+    callback = MonitorEnumProc(_collect)
+
+    try:
+        ctypes.windll.user32.EnumDisplayMonitors(
+            None,
+            None,
+            callback,
+            0
+        )
+
+    except Exception:
+        return []
+
+    return monitors
+
+
+def get_monitor_at_cursor(monitors):
+    try:
+        point = wintypes.POINT()
+
+        ctypes.windll.user32.GetCursorPos(
+            ctypes.byref(point)
+        )
+
+    except Exception:
+        return None
+
+    for monitor in monitors:
+        if (
+            monitor["left"]
+            <= point.x
+            < monitor["left"] + monitor["width"]
+            and monitor["top"]
+            <= point.y
+            < monitor["top"] + monitor["height"]
+        ):
+            return monitor
+
+    return None
+
 
 class LockScreen:
     def __init__(self, root, on_unlock, on_close=None):
@@ -52,6 +146,11 @@ class LockScreen:
         self._hook_installed = False
         self._alt_pressed = False
         self._hwnd = 0
+
+        self._monitors = []
+        self._active_monitor = None
+        self._covers = []
+        self._cover_hwnds = []
 
         self.window = tk.Toplevel(root)
 
@@ -76,24 +175,238 @@ class LockScreen:
         self._start_top_watch()
 
     def configure_window(self):
-        self.window.attributes("-fullscreen", True)
-        self.window.attributes("-topmost", True)
-        self.window.overrideredirect(True)
+        monitors = get_monitors()
 
+        if not monitors:
+            monitors = [{
+                "left": 0,
+                "top": 0,
+                "width": self.window.winfo_screenwidth(),
+                "height": self.window.winfo_screenheight(),
+                "primary": True,
+            }]
+
+        self._monitors = monitors
+
+        # מסך הנעילה תמיד נפתח על המסך הראשי
+        active = next(
+            (
+                monitor
+                for monitor in monitors
+                if monitor["primary"]
+            ),
+            None
+        )
+
+        if active is None:
+            active = get_monitor_at_cursor(monitors) or monitors[0]
+
+        self._active_monitor = active
+
+        self.window.overrideredirect(True)
+        self.window.attributes("-topmost", True)
         self.window.configure(
             bg="#111111"
         )
 
+        self._place_window(self.window, active)
+
+        self._build_covers()
+
         self.window.lift()
 
-    def hide_taskbar(self):
+    def _rect(self, monitor):
+        return (
+            monitor["left"],
+            monitor["top"],
+            monitor["width"],
+            monitor["height"],
+        )
+
+    def _geometry_for(self, monitor):
+        return "{}x{}{:+d}{:+d}".format(
+            monitor["width"],
+            monitor["height"],
+            monitor["left"],
+            monitor["top"],
+        )
+
+    def _place_window(self, window, monitor):
+        window.geometry(
+            self._geometry_for(monitor)
+        )
+
+        window.lift()
+
+    def _root_hwnd(self, window):
         try:
-            taskbar = ctypes.windll.user32.FindWindowW(
+            return ctypes.windll.user32.GetAncestor(
+                window.winfo_id(),
+                GA_ROOT,
+            )
+
+        except Exception:
+            return 0
+
+    def _build_covers(self):
+        # לכל מוניטור נוסף — חלון נעילה משלו
+        for cover in self._covers:
+            try:
+                cover.destroy()
+
+            except tk.TclError:
+                pass
+
+        self._covers = []
+        self._cover_hwnds = []
+
+        active_rect = self._rect(self._active_monitor)
+
+        for monitor in self._monitors:
+            if self._rect(monitor) == active_rect:
+                continue
+
+            cover = tk.Toplevel(self.root)
+            cover.overrideredirect(True)
+            cover.attributes("-topmost", True)
+            cover.configure(
+                bg="#111111"
+            )
+            cover.geometry(
+                self._geometry_for(monitor)
+            )
+
+            label = tk.Label(
+                cover,
+                text="🔒 המחשב נעול",
+                fg="white",
+                bg="#111111",
+                font=("Arial", 32, "bold")
+            )
+
+            label.pack(expand=True)
+
+            cover.lift()
+
+            self._covers.append(cover)
+            self._cover_hwnds.append(
+                self._root_hwnd(cover)
+            )
+
+    def _refresh_monitors(self):
+        try:
+            monitors = get_monitors()
+
+        except Exception:
+            return
+
+        if not monitors:
+            return
+
+        old_rects = sorted(
+            self._rect(monitor)
+            for monitor in self._monitors
+        )
+
+        new_rects = sorted(
+            self._rect(monitor)
+            for monitor in monitors
+        )
+
+        active_rect = self._rect(self._active_monitor)
+
+        active = next(
+            (
+                monitor
+                for monitor in monitors
+                if self._rect(monitor) == active_rect
+            ),
+            None
+        )
+
+        if active is None:
+            active = next(
+                (
+                    monitor
+                    for monitor in monitors
+                    if monitor["primary"]
+                ),
+                None
+            )
+
+        if active is None:
+            active = (
+                get_monitor_at_cursor(monitors)
+                or monitors[0]
+            )
+
+        changed = (
+            old_rects != new_rects
+            or self._rect(active) != active_rect
+        )
+
+        self._monitors = monitors
+
+        if not changed:
+            return
+
+        self._active_monitor = active
+
+        self._place_window(self.window, active)
+
+        self._build_covers()
+
+        self._hwnd = self._root_hwnd(self.window)
+
+    def _taskbars(self):
+        handles = []
+
+        try:
+            primary = ctypes.windll.user32.FindWindowW(
                 "Shell_TrayWnd",
                 None
             )
 
-            if taskbar:
+            if primary:
+                handles.append(primary)
+
+        except Exception:
+            pass
+
+        def _callback(hwnd, lparam):
+            buffer = ctypes.create_unicode_buffer(256)
+
+            try:
+                ctypes.windll.user32.GetClassNameW(
+                    hwnd,
+                    buffer,
+                    256
+                )
+
+            except Exception:
+                return True
+
+            if buffer.value == "Shell_SecondaryTrayWnd":
+                handles.append(hwnd)
+
+            return True
+
+        callback = EnumWindowsProc(_callback)
+
+        try:
+            ctypes.windll.user32.EnumWindows(
+                callback,
+                0
+            )
+
+        except Exception:
+            pass
+
+        return handles
+
+    def hide_taskbar(self):
+        try:
+            for taskbar in self._taskbars():
                 ctypes.windll.user32.ShowWindow(
                     taskbar,
                     0
@@ -104,12 +417,7 @@ class LockScreen:
 
     def show_taskbar(self):
         try:
-            taskbar = ctypes.windll.user32.FindWindowW(
-                "Shell_TrayWnd",
-                None
-            )
-
-            if taskbar:
+            for taskbar in self._taskbars():
                 ctypes.windll.user32.ShowWindow(
                     taskbar,
                     5
@@ -255,14 +563,7 @@ class LockScreen:
         )
 
     def _start_top_watch(self):
-        try:
-            raw = int(self.window.winfo_id())
-            self._hwnd = ctypes.windll.user32.GetAncestor(
-                raw,
-                GA_ROOT,
-            )
-        except Exception:
-            self._hwnd = 0
+        self._hwnd = self._root_hwnd(self.window)
 
         self.window.after(
             500,
@@ -271,12 +572,20 @@ class LockScreen:
 
     def _enforce_top(self):
         try:
+            self._refresh_monitors()
+
             self.window.lift()
             self.window.attributes("-topmost", True)
 
-            if self._hwnd:
+            hwnds = [
+                hwnd
+                for hwnd in [self._hwnd] + self._cover_hwnds
+                if hwnd
+            ]
+
+            for hwnd in hwnds:
                 ctypes.windll.user32.SetWindowPos(
-                    self._hwnd,
+                    hwnd,
                     -1,
                     0,
                     0,
@@ -285,19 +594,37 @@ class LockScreen:
                     0x0001 | 0x0002 | 0x0010,
                 )
 
-                foreground = (
-                    ctypes.windll.user32.GetForegroundWindow()
-                )
+            for cover in self._covers:
+                try:
+                    cover.lift()
+                    cover.attributes("-topmost", True)
 
-                if foreground != self._hwnd:
-                    ctypes.windll.user32.SetForegroundWindow(
-                        self._hwnd
-                    )
+                except tk.TclError:
+                    pass
+
+            foreground = (
+                ctypes.windll.user32.GetForegroundWindow()
+            )
+
+            if (
+                self._hwnd
+                and foreground != self._hwnd
+                and foreground not in self._cover_hwnds
+            ):
+                ctypes.windll.user32.SetForegroundWindow(
+                    self._hwnd
+                )
 
         except Exception:
             pass
 
-        if self.window.winfo_exists():
+        try:
+            alive = self.window.winfo_exists()
+
+        except tk.TclError:
+            alive = False
+
+        if alive:
             self.window.after(
                 500,
                 self._enforce_top,
@@ -391,6 +718,16 @@ class LockScreen:
         self.uninstall_keyboard_hook()
 
         self.show_taskbar()
+
+        for cover in self._covers:
+            try:
+                cover.destroy()
+
+            except tk.TclError:
+                pass
+
+        self._covers = []
+        self._cover_hwnds = []
 
         try:
             self.window.destroy()

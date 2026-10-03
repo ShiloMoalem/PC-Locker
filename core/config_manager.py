@@ -9,7 +9,7 @@ CONFIG_FILE = APP_DIR / "config.json"
 
 DEFAULT_CONFIG = {
     "enabled": False,
-    "password": "ShiloMoalem",
+    "password": "0512260820",
     "schedules": {
         "monday": [
             {
@@ -18,13 +18,13 @@ DEFAULT_CONFIG = {
             },
             {
                 "start": "20:30",
-                "end": "12:00"
+                "end": "11:45"
             }
         ],
         "tuesday": [
             {
                 "start": "20:30",
-                "end": "12:00"
+                "end": "11:45"
             }
         ],
         "wednesday": [
@@ -34,31 +34,31 @@ DEFAULT_CONFIG = {
             },
             {
                 "start": "20:30",
-                "end": "12:00"
+                "end": "11:45"
             }
         ],
         "thursday": [
             {
                 "start": "20:30",
-                "end": "12:00"
+                "end": "11:45"
             }
         ],
         "friday": [
             {
                 "start": "20:30",
-                "end": "12:00"
+                "end": "11:45"
             }
         ],
         "saturday": [
             {
                 "start": "20:30",
-                "end": "12:00"
+                "end": "11:45"
             }
         ],
         "sunday": [
             {
                 "start": "20:30",
-                "end": "12:00"
+                "end": "11:45"
             }
         ]
     }

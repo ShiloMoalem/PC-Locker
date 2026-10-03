@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from core.config_manager import load_config
 
@@ -12,6 +12,8 @@ DAY_NAMES = {
     5: "saturday",
     6: "sunday",
 }
+
+DEFAULT_WARNING_MINUTES = 15
 
 
 def is_lock_time(config=None):
@@ -50,3 +52,58 @@ def is_lock_time(config=None):
                 return True
 
     return False
+
+
+def get_warning_window(config=None):
+    # מחזיר את מועד תחילת הנעילה שעבורה צריך להציג אזהרה,
+    # או None אם אין כרגע חלון אזהרה (15 דקות לפני נעילה)
+    if config is None:
+        config = load_config()
+
+    if not config.get("enabled", False):
+        return None
+
+    warning_minutes = int(
+        config.get("warning_minutes", DEFAULT_WARNING_MINUTES)
+    )
+
+    now = datetime.now()
+
+    schedules = config.get("schedules", {})
+
+    # גם חלון שתחילת הנעילה שלו הייתה אתמול או תהיה מחר
+    # (אזהרה שעוברת חצות)
+    for day_offset in (1, 0, -1):
+        day_name = DAY_NAMES[
+            (now.weekday() - day_offset) % 7
+        ]
+
+        base_date = now.date() - timedelta(days=day_offset)
+
+        for schedule in schedules.get(day_name, []):
+            try:
+                start_time = datetime.strptime(
+                    schedule["start"],
+                    "%H:%M"
+                ).time()
+
+            except (KeyError, ValueError):
+                continue
+
+            start_dt = datetime.combine(
+                base_date,
+                start_time
+            )
+
+            if (
+                start_dt - timedelta(minutes=warning_minutes)
+                <= now
+                < start_dt
+            ):
+                return start_dt
+
+    return None
+
+
+def is_warning_time(config=None):
+    return get_warning_window(config) is not None

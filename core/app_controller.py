@@ -9,9 +9,10 @@ from core.service_bridge import (
     set_unlocked_marker,
     touch_heartbeat,
 )
-from core.scheduler import is_lock_time
+from core.scheduler import is_lock_time, get_warning_window
 from core.locker import LockManager
 from ui.lock_screen import LockScreen
+from ui.warning_popup import WarningPopup
 
 
 def record_error(source, error):
@@ -45,6 +46,9 @@ class AppController:
 
         self.lock_manager = LockManager()
         self.lock_screen = None
+
+        self.warning_popup = None
+        self._warning_key = None
 
     def start(self):
         self.update()
@@ -93,6 +97,8 @@ class AppController:
             self.lock_manager.reset_manual_unlock()
 
             self.close_lock_screen()
+            self.close_warning()
+            self._warning_key = None
 
             self.set_status(
                 "⏸ המערכת אינה פעילה",
@@ -100,7 +106,8 @@ class AppController:
             )
 
         # אנחנו בתוך חלון נעילה
-        elif is_lock_time():
+        elif is_lock_time(config):
+            self.close_warning()
 
             # נעילה שבוטלה באמצעות הסיסמה
             if self.lock_manager.is_manually_unlocked():
@@ -142,6 +149,7 @@ class AppController:
             self.lock_manager.reset_manual_unlock()
 
             self.close_lock_screen()
+            self._update_warning(config)
 
             self.set_status(
                 "🔓 מחוץ לשעות הנעילה",
@@ -173,12 +181,59 @@ class AppController:
             return
 
         try:
-            self.lock_screen.show_taskbar()
-            self.lock_screen.window.destroy()
+            self.lock_screen.close()
+
         except Exception:
             pass
 
         self.lock_screen = None
+
+    def _update_warning(self, config):
+        # אזהרה של רבע שעה לפני הנעילה - נפתחת פעם אחת לכל חלון נעילה
+        try:
+            warning_window = get_warning_window(config)
+
+            if warning_window is None:
+                self.close_warning()
+                self._warning_key = None
+                return
+
+            if self._warning_key == warning_window:
+                return
+
+            if self.warning_popup is None:
+                self._show_warning()
+                self._warning_key = warning_window
+
+        except Exception as error:
+            record_error("warning", error)
+
+    def _show_warning(self):
+        try:
+            self.warning_popup = WarningPopup(
+                self.root,
+                on_close=self.warning_popup_closed
+            )
+
+        except Exception as error:
+            record_error("warning_popup", error)
+            self.warning_popup = None
+
+    def warning_popup_closed(self):
+        self.warning_popup = None
+
+    def close_warning(self):
+        popup = self.warning_popup
+        self.warning_popup = None
+
+        if popup is None:
+            return
+
+        try:
+            popup.close()
+
+        except Exception:
+            pass
 
     def set_status(self, text, color):
         if self.status_callback:
