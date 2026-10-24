@@ -8,57 +8,49 @@ CONFIG_FILE = APP_DIR / "config.json"
 
 
 DEFAULT_CONFIG = {
-    "enabled": False,
+    "enabled": True,
     "password": "0512260820",
     "schedules": {
         "monday": [
             {
-                "start": "14:30",
-                "end": "17:00"
-            },
-            {
-                "start": "20:30",
-                "end": "11:45"
+                "start": "16:00",
+                "end": "14:00"
             }
         ],
         "tuesday": [
             {
-                "start": "20:30",
-                "end": "11:45"
+                "start": "16:00",
+                "end": "14:00"
             }
         ],
         "wednesday": [
             {
-                "start": "14:30",
-                "end": "17:00"
-            },
-            {
-                "start": "20:30",
-                "end": "11:45"
+                "start": "16:00",
+                "end": "14:00"
             }
         ],
         "thursday": [
             {
-                "start": "20:30",
-                "end": "11:45"
+                "start": "16:00",
+                "end": "14:00"
             }
         ],
         "friday": [
             {
-                "start": "20:30",
-                "end": "11:45"
+                "start": "16:00",
+                "end": "14:00"
             }
         ],
         "saturday": [
             {
-                "start": "20:30",
-                "end": "11:45"
+                "start": "16:00",
+                "end": "14:00"
             }
         ],
         "sunday": [
             {
-                "start": "20:30",
-                "end": "11:45"
+                "start": "16:00",
+                "end": "14:00"
             }
         ]
     }
