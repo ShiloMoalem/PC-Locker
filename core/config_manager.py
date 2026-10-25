@@ -9,7 +9,7 @@ CONFIG_FILE = APP_DIR / "config.json"
 
 DEFAULT_CONFIG = {
     "enabled": True,
-    "password": "0512260820",
+    "password": "SHILOMOALEM",
     "schedules": {
         "monday": [
             {
