@@ -7,108 +7,37 @@ APP_DIR = Path.home() / "PC-Locker"
 CONFIG_FILE = APP_DIR / "config.json"
 
 
+def _default_schedule():
+    return [
+        {
+            "start": "00:00",
+            "end": "12:00"
+        },
+        {
+            "start": "14:00",
+            "end": "17:00"
+        },
+        {
+            "start": "20:00",
+            "end": "00:00"
+        }
+    ]
+
+
 DEFAULT_CONFIG = {
     "enabled": True,
-    "password": "SHILOMOALEM",
+    "password": "1987",
     "schedules": {
-        "monday": [
-            {
-                "start": "00:00",
-                "end": "12:00"
-            },
-            {
-                "start": "14:00",
-                "end": "17:00"
-            },
-            {
-                "start": "20:00",
-                "end": "00:00"
-            }
-        ],
-        "tuesday": [
-            {
-                "start": "00:00",
-                "end": "12:00"
-            },
-            {
-                "start": "14:00",
-                "end": "17:00"
-            },
-            {
-                "start": "20:00",
-                "end": "00:00"
-            }
-        ],
-        "wednesday": [
-            {
-                "start": "00:00",
-                "end": "12:00"
-            },
-            {
-                "start": "14:00",
-                "end": "17:00"
-            },
-            {
-                "start": "20:00",
-                "end": "00:00"
-            }
-        ],
-        "thursday": [
-            {
-                "start": "00:00",
-                "end": "12:00"
-            },
-            {
-                "start": "14:00",
-                "end": "17:00"
-            },
-            {
-                "start": "20:00",
-                "end": "00:00"
-            }
-        ],
-        "friday": [
-            {
-                "start": "00:00",
-                "end": "12:00"
-            },
-            {
-                "start": "14:00",
-                "end": "17:00"
-            },
-            {
-                "start": "20:00",
-                "end": "00:00"
-            }
-        ],
-        "saturday": [
-            {
-                "start": "00:00",
-                "end": "12:00"
-            },
-            {
-                "start": "14:00",
-                "end": "17:00"
-            },
-            {
-                "start": "20:00",
-                "end": "00:00"
-            }
-        ],
-        "sunday": [
-            {
-                "start": "00:00",
-                "end": "12:00"
-            },
-            {
-                "start": "14:00",
-                "end": "17:00"
-            },
-            {
-                "start": "20:00",
-                "end": "00:00"
-            }
-        ]
+        day: _default_schedule()
+        for day in (
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+        )
     }
 }
 
@@ -136,7 +65,10 @@ def load_config_from(app_dir):
             "r",
             encoding="utf-8-sig"
         ) as file:
-            return json.load(file)
+            config = json.load(file)
+            if not isinstance(config.get("password"), str):
+                config["password"] = DEFAULT_CONFIG["password"]
+            return config
 
     return dict(DEFAULT_CONFIG)
 
