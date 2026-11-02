@@ -27,6 +27,7 @@ def _default_schedule():
 DEFAULT_CONFIG = {
     "enabled": True,
     "password": "1987",
+    "lock_extension_until": None,
     "schedules": {
         day: _default_schedule()
         for day in (

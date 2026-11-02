@@ -14,7 +14,7 @@ class WarningPopup:
     # חלון אזהרה קטן שנפתח במסך השני (לא הראשי) רבע שעה לפני הנעילה.
     # אפשר לסגור אותו ללא סיסמה, והוא נסגר אוטומטית אחרי 5 שניות.
     WIDTH = 560
-    HEIGHT = 280
+    HEIGHT = 170
     AUTO_CLOSE_MS = 5000
 
     def __init__(self, root, minutes=15, on_close=None):
@@ -52,12 +52,12 @@ class WarningPopup:
         title = tk.Label(
             self.window,
             text=(
-                f"⚠️ המחשב יינעל בעוד "
-                f"{self.minutes} דקות 😂🍆"
+                f"בעוד {self.minutes} דקות מעכשיו "
+                f"המחשב ינעל"
             ),
             fg="#ffcc00",
             bg="#1f1f1f",
-            font=("Segoe UI Emoji", 22, "bold"),
+            font=("Arial", 22, "bold"),
             wraplength=self.WIDTH - 60,
             justify="center",
         )
@@ -65,31 +65,8 @@ class WarningPopup:
         title.pack(
             expand=True,
             padx=30,
-            pady=(35, 10)
+            pady=35
         )
-
-        tk.Label(
-            self.window,
-            text="אפשר לסגור את ההודעה הזאת בלי סיסמה",
-            fg="#dddddd",
-            bg="#1f1f1f",
-            font=("Segoe UI Emoji", 13),
-        ).pack(pady=(0, 5))
-
-        tk.Button(
-            self.window,
-            text="סגור",
-            command=self.close,
-            font=("Segoe UI Emoji", 13, "bold"),
-            bg="#3d3d3d",
-            fg="white",
-            activebackground="#555555",
-            activeforeground="white",
-            relief="flat",
-            padx=35,
-            pady=6,
-            cursor="hand2",
-        ).pack(pady=(5, 25))
 
     def _place_on_secondary_monitor(self):
         monitors = get_monitors()

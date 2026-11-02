@@ -713,7 +713,6 @@ class LockScreen:
             )
 
             self.password_entry.focus_set()
-
     def close(self):
         self.uninstall_keyboard_hook()
 
