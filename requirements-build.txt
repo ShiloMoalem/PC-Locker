@@ -1,0 +1,4 @@
+PyInstaller
+Pillow
+pystray
+pywin32

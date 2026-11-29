@@ -24,6 +24,21 @@ controller = None
 
 window_logo_photo = None
 
+COLORS = {
+    "background": "#0b0f19",
+    "panel": "#111827",
+    "panel_deep": "#0b1220",
+    "button": "#172033",
+    "button_hover": "#26364f",
+    "border": "#263449",
+    "text": "#e5e7eb",
+    "muted": "#94a3b8",
+    "blue": "#60a5fa",
+    "green": "#34d399",
+    "red": "#f87171",
+    "amber": "#fbbf24",
+}
+
 
 def resource_path(name):
     base = getattr(
@@ -211,6 +226,7 @@ def extend_lock_time():
     dialog = tk.Toplevel(root)
     dialog.title("הוספת זמן")
     dialog.resizable(False, False)
+    dialog.configure(bg=COLORS["panel"])
     dialog.transient(root)
     dialog.grab_set()
 
@@ -218,15 +234,20 @@ def extend_lock_time():
         dialog,
         text="לכמה זמן לדחות את הנעילה?",
         font=("Arial", 15, "bold"),
+        bg=COLORS["panel"],
+        fg=COLORS["text"],
     ).pack(padx=30, pady=(20, 12))
 
-    fields = tk.Frame(dialog)
+    fields = tk.Frame(dialog, bg=COLORS["panel"])
     fields.pack()
 
     hours = tk.IntVar(value=1)
     minutes = tk.IntVar(value=0)
 
-    tk.Label(fields, text="שעות", font=("Arial", 12)).grid(
+    tk.Label(
+        fields, text="שעות", font=("Arial", 12),
+        bg=COLORS["panel"], fg=COLORS["muted"],
+    ).grid(
         row=0, column=0, padx=8
     )
     tk.Spinbox(
@@ -237,9 +258,19 @@ def extend_lock_time():
         textvariable=hours,
         justify="center",
         font=("Arial", 14),
+        bg=COLORS["button"],
+        fg=COLORS["text"],
+        buttonbackground=COLORS["button"],
+        insertbackground=COLORS["text"],
+        relief="flat",
+        highlightthickness=1,
+        highlightbackground=COLORS["border"],
     ).grid(row=1, column=0, padx=8)
 
-    tk.Label(fields, text="דקות", font=("Arial", 12)).grid(
+    tk.Label(
+        fields, text="דקות", font=("Arial", 12),
+        bg=COLORS["panel"], fg=COLORS["muted"],
+    ).grid(
         row=0, column=1, padx=8
     )
     tk.Spinbox(
@@ -250,12 +281,20 @@ def extend_lock_time():
         textvariable=minutes,
         justify="center",
         font=("Arial", 14),
+        bg=COLORS["button"],
+        fg=COLORS["text"],
+        buttonbackground=COLORS["button"],
+        insertbackground=COLORS["text"],
+        relief="flat",
+        highlightthickness=1,
+        highlightbackground=COLORS["border"],
     ).grid(row=1, column=1, padx=8)
 
     result = tk.Label(
         dialog,
         text="",
-        fg="red",
+        bg=COLORS["panel"],
+        fg=COLORS["red"],
         font=("Arial", 11),
     )
     result.pack(pady=(8, 0))
@@ -281,7 +320,7 @@ def extend_lock_time():
         update_status("⏱️ זמן הנעילה נדחה בהצלחה", "green")
         update_lock_timer()
 
-    buttons = tk.Frame(dialog)
+    buttons = tk.Frame(dialog, bg=COLORS["panel"])
     buttons.pack(pady=(15, 20))
 
     tk.Button(
@@ -291,6 +330,12 @@ def extend_lock_time():
         font=("Arial", 12, "bold"),
         padx=22,
         pady=5,
+        bg=COLORS["blue"],
+        fg="white",
+        activebackground=COLORS["blue"],
+        activeforeground="white",
+        relief="flat",
+        cursor="hand2",
     ).pack(side=tk.RIGHT, padx=5)
     tk.Button(
         buttons,
@@ -299,7 +344,18 @@ def extend_lock_time():
         font=("Arial", 12),
         padx=18,
         pady=5,
+        bg=COLORS["button"],
+        fg=COLORS["text"],
+        activebackground=COLORS["button_hover"],
+        activeforeground=COLORS["text"],
+        relief="flat",
+        cursor="hand2",
     ).pack(side=tk.LEFT, padx=5)
+
+    dialog.update_idletasks()
+    x = root.winfo_x() + (root.winfo_width() - dialog.winfo_width()) // 2
+    y = root.winfo_y() + (root.winfo_height() - dialog.winfo_height()) // 2
+    dialog.geometry(f"+{max(0, x)}+{max(0, y)}")
 
 
 def cancel_lock_extension():
@@ -340,9 +396,12 @@ def update_lock_timer():
     if not config.get("enabled", False) or lock_time is None:
         lock_timer_label.config(
             text="אין נעילה מתוזמנת כרגע",
-            fg="gray",
+            fg=COLORS["muted"],
         )
-        cancel_extension_button.config(state="disabled")
+        cancel_extension_button.config(
+            state="disabled",
+            fg="#64748b",
+        )
     elif current_end is not None:
         remaining = (lock_time - now).total_seconds()
         lock_timer_label.config(
@@ -351,14 +410,11 @@ def update_lock_timer():
                 f"סוף החלון הנוכחי בעוד {format_countdown(remaining)}\n"
                 f"בשעה {lock_time:%H:%M:%S, %d/%m/%Y}"
             ),
-            fg="red",
+            fg=COLORS["red"],
         )
         cancel_extension_button.config(
-            state=(
-                "normal"
-                if config.get("lock_extension_until")
-                else "disabled"
-            )
+            state="normal" if config.get("lock_extension_until") else "disabled",
+            fg=COLORS["green"] if config.get("lock_extension_until") else "#64748b",
         )
     elif next_lock_start is not None:
         remaining = (lock_time - now).total_seconds()
@@ -367,14 +423,11 @@ def update_lock_timer():
                 f"נעילה בעוד {format_countdown(remaining)}\n"
                 f"בשעה {lock_time:%H:%M:%S, %d/%m/%Y}"
             ),
-            fg="red",
+            fg=COLORS["amber"],
         )
         cancel_extension_button.config(
-            state=(
-                "normal"
-                if config.get("lock_extension_until")
-                else "disabled"
-            )
+            state="normal" if config.get("lock_extension_until") else "disabled",
+            fg=COLORS["green"] if config.get("lock_extension_until") else "#64748b",
         )
 
     root.after(1000, update_lock_timer)
@@ -385,27 +438,54 @@ def update_ui():
 
     if config.get("enabled", False):
         mode_label.config(
-            text="🟢 המערכת פעילה",
-            fg="green"
+            text="●  המערכת פעילה",
+            fg=COLORS["green"]
         )
 
-        enable_button.config(state="disabled")
-        disable_button.config(state="normal")
+        enable_button.config(
+            text="●  הפעל מערכת",
+            state="disabled",
+            bg="#17375e",
+            fg=COLORS["blue"],
+            disabledforeground=COLORS["blue"],
+        )
+        disable_button.config(
+            text="○  כבה מערכת",
+            state="normal",
+            bg=COLORS["button"],
+            fg=COLORS["text"],
+        )
 
     else:
         mode_label.config(
-            text="🔴 המערכת כבויה",
-            fg="red"
+            text="●  המערכת כבויה",
+            fg=COLORS["red"]
         )
 
-        enable_button.config(state="normal")
-        disable_button.config(state="disabled")
+        enable_button.config(
+            text="○  הפעל מערכת",
+            state="normal",
+            bg=COLORS["button"],
+            fg=COLORS["text"],
+        )
+        disable_button.config(
+            text="●  כבה מערכת",
+            state="disabled",
+            bg="#3b202b",
+            fg=COLORS["red"],
+            disabledforeground=COLORS["red"],
+        )
 
 
 def update_status(text, color):
+    color_map = {
+        "green": COLORS["green"],
+        "red": COLORS["red"],
+        "gray": COLORS["muted"],
+    }
     status_label.config(
         text=text,
-        fg=color
+        fg=color_map.get(color, COLORS["muted"])
     )
 
 
@@ -424,90 +504,185 @@ def main():
     root = tk.Tk()
 
     root.title("PC Locker")
-    root.geometry("600x650")
+    root.geometry("470x735")
     root.resizable(False, False)
+    root.configure(bg=COLORS["background"])
+    root.option_add("*Font", ("Segoe UI", 10))
 
     load_window_logo()
 
-    title = tk.Label(
+    shell = tk.Frame(
         root,
-        text="PC LOCKER",
-        font=("Arial", 30, "bold")
+        bg=COLORS["panel"],
+        highlightbackground=COLORS["border"],
+        highlightthickness=1,
     )
-    title.pack(pady=10)
+    shell.pack(fill="both", expand=True, padx=10, pady=10)
 
-    if window_logo_photo is not None:
-        logo_label_photo = get_logo_for_label(120)
-        if logo_label_photo is not None:
-            logo_label = tk.Label(
-                root,
-                image=logo_label_photo,
-                bg=root.cget("bg")
-            )
-            logo_label.pack(pady=(0, 5))
+    title_bar = tk.Frame(shell, bg=COLORS["panel_deep"], height=38)
+    title_bar.pack(fill="x")
+    title_bar.pack_propagate(False)
+    tk.Label(
+        title_bar,
+        text="PC Locker",
+        bg=COLORS["panel_deep"],
+        fg=COLORS["text"],
+        font=("Segoe UI", 10, "bold"),
+    ).pack(side="right", padx=16, pady=9)
+
+    content = tk.Frame(shell, bg=COLORS["panel"], padx=27, pady=16)
+    content.pack(fill="both", expand=True)
+
+    logo = tk.Canvas(
+        content,
+        width=92,
+        height=92,
+        bg=COLORS["panel"],
+        highlightthickness=0,
+    )
+    logo.pack(pady=(2, 6))
+    logo.create_oval(
+        4, 4, 88, 88,
+        fill="#1d4ed8",
+        outline="#38bdf8",
+        width=2,
+    )
+    logo.create_arc(
+        30, 19, 62, 54,
+        start=0,
+        extent=180,
+        style=tk.ARC,
+        outline="#eff6ff",
+        width=4,
+    )
+    logo.create_rectangle(27, 43, 65, 69, fill="#eff6ff", outline="")
+    logo.create_oval(43, 50, 49, 56, fill="#1d4ed8", outline="")
+    logo.create_line(46, 55, 46, 62, fill="#1d4ed8", width=2)
+
+    tk.Label(
+        content,
+        text="PC-LOCKER  ·  YOUR PC, YOUR RULES",
+        bg=COLORS["panel"],
+        fg=COLORS["blue"],
+        font=("Segoe UI", 8, "bold"),
+    ).pack(pady=(0, 8))
+
+    tk.Label(
+        content,
+        text="PC LOCKER",
+        bg=COLORS["panel"],
+        fg="#f3f4f6",
+        font=("Segoe UI", 24, "bold"),
+    ).pack(pady=(0, 16))
+
+    status_card = tk.Frame(
+        content,
+        bg=COLORS["panel_deep"],
+        highlightbackground=COLORS["border"],
+        highlightthickness=1,
+        padx=17,
+        pady=14,
+    )
+    status_card.pack(fill="x", pady=(0, 17))
 
     mode_label = tk.Label(
-        root,
+        status_card,
         text="",
-        font=("Arial", 20, "bold")
+        bg=COLORS["panel_deep"],
+        fg=COLORS["green"],
+        font=("Segoe UI", 14, "bold"),
     )
-    mode_label.pack(pady=5)
+    mode_label.pack(pady=(0, 7))
 
     status_label = tk.Label(
-        root,
-        text="בודק...",
-        font=("Arial", 16)
-    )
-    status_label.pack(pady=5)
-
-    lock_timer_label = tk.Label(
-        root,
-        text="בודק זמן נעילה...",
-        font=("Arial", 13, "bold"),
+        status_card,
+        text="מאתחל...",
+        bg=COLORS["panel_deep"],
+        fg=COLORS["muted"],
+        font=("Segoe UI", 10),
+        wraplength=340,
         justify="center",
     )
-    lock_timer_label.pack(pady=(0, 5))
+    status_label.pack(pady=(0, 9))
+
+    lock_timer_label = tk.Label(
+        status_card,
+        text="בודק זמן נעילה...",
+        bg=COLORS["panel_deep"],
+        fg=COLORS["amber"],
+        font=("Segoe UI", 10, "bold"),
+        justify="center",
+        wraplength=340,
+    )
+    lock_timer_label.pack()
+
+    buttons = tk.Frame(content, bg=COLORS["panel"])
+    buttons.pack(fill="x")
+
+    button_style = {
+        "font": ("Segoe UI", 11, "bold"),
+        "width": 30,
+        "pady": 10,
+        "bd": 0,
+        "relief": "flat",
+        "highlightthickness": 1,
+        "highlightbackground": COLORS["border"],
+        "activebackground": COLORS["button_hover"],
+        "activeforeground": COLORS["text"],
+        "cursor": "hand2",
+    }
 
     enable_button = tk.Button(
-        root,
-        text="🟢 הפעל מערכת",
+        buttons,
+        text="○  הפעל מערכת",
         command=enable_system,
-        font=("Arial", 16),
-        width=20,
-        pady=5
+        bg=COLORS["button"],
+        fg=COLORS["text"],
+        disabledforeground=COLORS["blue"],
+        **button_style,
     )
-    enable_button.pack(pady=5)
+    enable_button.pack(fill="x", pady=(0, 8))
 
     disable_button = tk.Button(
-        root,
-        text="🔴 כבה מערכת",
+        buttons,
+        text="○  כבה מערכת",
         command=disable_system,
-        font=("Arial", 16),
-        width=20,
-        pady=5
+        bg=COLORS["button"],
+        fg=COLORS["text"],
+        disabledforeground=COLORS["red"],
+        **button_style,
     )
-    disable_button.pack(pady=5)
+    disable_button.pack(fill="x", pady=(0, 8))
 
     extend_button = tk.Button(
-        root,
-        text="⏱️ הוסף זמן לפני הנעילה",
+        buttons,
+        text="⏱  הוסף זמן לפני הנעילה",
         command=extend_lock_time,
-        font=("Arial", 16),
-        width=20,
-        pady=5
+        bg=COLORS["button"],
+        fg=COLORS["text"],
+        **button_style,
     )
-    extend_button.pack(pady=5)
+    extend_button.pack(fill="x", pady=(8, 8))
 
     cancel_extension_button = tk.Button(
-        root,
-        text="↩️ בטל תוספת זמן",
+        buttons,
+        text="↩  בטל תוספת זמן",
         command=cancel_lock_extension,
-        font=("Arial", 13),
-        width=20,
-        pady=4,
+        bg=COLORS["button"],
+        fg=COLORS["muted"],
+        disabledforeground="#64748b",
+        font=("Segoe UI", 10),
+        width=30,
+        pady=9,
+        bd=0,
+        relief="flat",
+        highlightthickness=1,
+        highlightbackground=COLORS["border"],
+        activebackground=COLORS["button_hover"],
+        cursor="hand2",
         state="disabled",
     )
-    cancel_extension_button.pack(pady=3)
+    cancel_extension_button.pack(fill="x")
 
     update_ui()
     update_lock_timer()
